@@ -1,40 +1,44 @@
-/**
- * Programmatic migration runner.
- * Run with: bun run src/db/migrate.ts
- *
- * Uses drizzle-kit's migrate() which applies pending SQL migrations
- * from the /drizzle folder to your Neon database.
- */
-import { neon } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
-import { migrate } from "drizzle-orm/neon-http/migrator";
-import { resolve } from "node:path";
+import { createDatabaseTransport } from "./transport.ts";
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
+import { fileURLToPath } from "node:url";
+import { runMigrations } from "./migration-runner.ts";
 
-const DATABASE_URL = process.env.DATABASE_URL;
-
-if (!DATABASE_URL) {
-  console.error("❌ DATABASE_URL environment variable is not set.");
-  console.error(
-    "   Copy .env.example → .env and fill in your Neon connection string.",
-  );
-  process.exit(1);
-}
-
-async function runMigrations(): Promise<void> {
-  console.log("🔄 Running database migrations...\n");
-
-  const sql = neon(DATABASE_URL!);
-  const db = drizzle(sql);
-
-  const migrationsFolder = resolve(import.meta.dir, "../../drizzle");
-
+async function main(): Promise<void> {
+  const client = createDatabaseTransport(process.env);
+  const dialect = new PgDialect();
+  const store = {
+    execute: async (statement: SQL) => {
+      const query = dialect.sqlToQuery(statement);
+      return client.query(query.sql, query.params, {
+        timeoutMs: 120_000,
+      });
+    },
+    transaction: async (statements: SQL[]) => {
+      await client.transaction(
+        statements.map((statement) => {
+          const query = dialect.sqlToQuery(statement);
+          return { text: query.sql, params: query.params };
+        }),
+        { timeoutMs: 120_000 },
+      );
+    },
+  };
   try {
-    await migrate(db, { migrationsFolder });
-    console.log("✅ All migrations applied successfully.\n");
-  } catch (err) {
-    console.error("❌ Migration failed:", err);
-    process.exit(1);
+    const count = await runMigrations(
+      store,
+      fileURLToPath(new URL("../../drizzle", import.meta.url)),
+    );
+    console.log(`Database migrations complete: ${count} applied.`);
+  } finally {
+    await client.close();
   }
 }
 
-runMigrations();
+main().catch(() => {
+  // Driver errors may contain connection strings or SQL containing application data.
+  console.error(
+    "Database migration failed. Inspect database history before retrying. See docs/migrations.md.",
+  );
+  process.exitCode = 1;
+});

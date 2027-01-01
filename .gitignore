@@ -3,17 +3,18 @@ node_modules/
 
 # Build output
 dist/
+reports/
+unit-results.xml
+integration-results.xml
+.verification/
 
 # Environment files
 .env
 .env.local
 .env.production
-
-# Bun lockfile (keep bun.lockb but ignore if using npm)
-# bun.lockb
-
-# Drizzle migrations (keep the folder, ignore generated)
-# drizzle/
+.env.*
+!.env.example
+!.env.preview.example
 
 # OS
 .DS_Store
@@ -27,3 +28,4 @@ Thumbs.db
 
 # Logs
 *.log
+monitoring/metrics-token.txt

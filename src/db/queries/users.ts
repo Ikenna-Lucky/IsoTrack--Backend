@@ -3,8 +3,6 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import type { NewUser, User } from "@/db/schema";
 
-// ─── Read ──────────────────────────────────────────────────────────────────────
-
 export async function findUserById(id: string): Promise<User | null> {
   const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
   return user ?? null;
@@ -29,8 +27,6 @@ export async function findUserWithProfile(id: string) {
   });
 }
 
-// ─── Write ─────────────────────────────────────────────────────────────────────
-
 export async function createUser(data: NewUser): Promise<User> {
   const [user] = await db
     .insert(users)
@@ -45,7 +41,13 @@ export async function updateUser(
   data: Partial<
     Pick<
       User,
-      "name" | "phone" | "avatar" | "emergencyContact" | "isEmailVerified" | "isActive" | "updatedAt"
+      | "name"
+      | "phone"
+      | "avatar"
+      | "emergencyContact"
+      | "isEmailVerified"
+      | "isActive"
+      | "updatedAt"
     >
   >,
 ): Promise<User | null> {
@@ -57,10 +59,4 @@ export async function updateUser(
   return user ?? null;
 }
 
-// ─── Sanitize ──────────────────────────────────────────────────────────────────
-
-/** Strip sensitive fields before sending to client */
-export function sanitizeUser(user: User): Omit<User, "passwordHash"> {
-  const { passwordHash: _, ...safe } = user;
-  return safe;
-}
+export { sanitizeUser } from "../../lib/public-user";

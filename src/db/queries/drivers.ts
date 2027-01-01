@@ -1,14 +1,16 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { fleetAccessPredicate } from "./fleet-access";
 import { db } from "@/db";
 import { drivers } from "@/db/schema";
 import type { Driver, NewDriver } from "@/db/schema";
 import type { Coordinates } from "@/types";
 
-// ─── Read ──────────────────────────────────────────────────────────────────────
-
-export async function findDriverById(id: string) {
+export async function findDriverById(id: string, ownerUserId: string) {
   return db.query.drivers.findFirst({
-    where: eq(drivers.id, id),
+    where: and(
+      eq(drivers.id, id),
+      fleetAccessPredicate(drivers.businessId, ownerUserId),
+    ),
     with: { user: true },
   });
 }
@@ -19,15 +21,6 @@ export async function findDriverByUserId(userId: string) {
     with: { user: true },
   });
 }
-
-export async function findAvailableDrivers() {
-  return db.query.drivers.findMany({
-    where: eq(drivers.status, "available"),
-    with: { user: true },
-  });
-}
-
-// ─── Write ─────────────────────────────────────────────────────────────────────
 
 export async function createDriver(data: NewDriver): Promise<Driver> {
   const [driver] = await db.insert(drivers).values(data).returning();
